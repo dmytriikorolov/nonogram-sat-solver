@@ -129,6 +129,28 @@ class NonogramSAT:
                         self.clauses.append([-var1, -var2])
 
 
+        # s_(k,1) -> (x1 and x2 and x3) ~ not s_(k,p) or x_t
+        # if a block starts at position p, all cells it occupies must be filled
+        for k in range(len(clues)):
+            for p, var in block_starts[k].items():
+                for t in range(p, p + clues[k]):
+                    self.clauses.append([-var, cells[t]])
+
+
+
+
+        # every filled cell must belong to at least one block
+        for t in range(length):
+            covering_blocks = []
+
+            for k in range(len(clues)):
+                for p, var in block_starts[k].items():
+                    if p <= t < p + clues[k]:
+                        covering_blocks.append(var)
+
+            self.clauses.append([-cells[t]] + covering_blocks)
+
+
 
 
 
