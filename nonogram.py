@@ -1,3 +1,4 @@
+import subprocess
 class Nonogram:
     def __init__(self, filename: str):
         self.filename = filename
@@ -152,6 +153,68 @@ class NonogramSAT:
 
 
 
+    def encode(self):
+        # encode all rows
+        for i in range(self.puzzle.n):
+            cells = [self._cell_id(i, j) for j in range(self.puzzle.m)]
+            self._encode_line(cells, self.puzzle.row_clues[i])
+
+        # encode all columns
+        for j in range(self.puzzle.m):
+            cells = [self._cell_id(i, j) for i in range(self.puzzle.n)]
+            self._encode_line(cells, self.puzzle.col_clues[j])
+
+    def to_dimacs(self, filename: str):
+        with open(filename, "w") as f:
+            f.write(f"p cnf {self.num_variables} {len(self.clauses)}\n")
+
+            for clause in self.clauses:
+                f.write(" ".join(map(str, clause)) + " 0\n")
+
+    def run_solver(self, cnf_file: str, solver_path: str):
+        res = subprocess.run([solver_path, cnf_file, "-model"], capture_output=True, text=True)
+
+        raw = res.stdout
+
+        model = []
+        is_sat = None
+
+
+        for line in raw.splitlines():
+            if line == "s SATISFIABLE":
+                is_sat = True
+
+            elif line == "s UNSATISFIABLE":
+                is_sat = False
+
+            elif line.startswith("v "):
+                for p in line.split()[1:]:
+                    val = int(p)
+
+                    if 0 < abs(val) <= self.puzzle.n * self.puzzle.m:
+                        model.append(val)
+
+        if is_sat is None:
+            raise RuntimeError("Unknown result")
+
+        return is_sat, model
+
+    def decode(self, model: list[int]):
+        filled = set(val for val in model if val > 0)
+
+        for i in range(self.puzzle.n):
+            row = ""
+
+            for j in range(self.puzzle.m):
+                if self._cell_id(i, j) in filled:
+                    row += "F"
+                else:
+                    row += "E"
+
+            print(row)
+
+
+
 
 
 
@@ -161,12 +224,16 @@ if __name__ == "__main__":
         puzzle.parse_input()
 
         encoder = NonogramSAT(puzzle)
-        encoder._encode_line([4, 5, 6], [1, 1])
+        encoder.encode()
+        encoder.to_dimacs("out.cnf")
 
-        print(encoder.clauses)
-        print(encoder.num_variables)
+        sat, model = encoder.run_solver("out.cnf", "./glucose")
 
-
+        if sat:
+            print("SATISFIABLE")
+            encoder.decode(model)
+        else:
+            print("UNSATISFIABLE")
 
     except ValueError as e:
         print(f"Invalid input: {e}")
