@@ -187,6 +187,9 @@ class NonogramSAT:
             elif line == "s UNSATISFIABLE":
                 is_sat = False
 
+            elif line.startswith("c CPU time"):
+                print("CPU time:", line.split(":")[1].strip())
+
             elif line.startswith("v "):
                 for p in line.split()[1:]:
                     val = int(p)
@@ -200,6 +203,9 @@ class NonogramSAT:
         return is_sat, model
 
     def decode(self, model: list[int]):
+        BLACK = "\033[40m  \033[0m"
+        WHITE = "\033[47m  \033[0m"
+
         filled = set(val for val in model if val > 0)
 
         for i in range(self.puzzle.n):
@@ -207,9 +213,9 @@ class NonogramSAT:
 
             for j in range(self.puzzle.m):
                 if self._cell_id(i, j) in filled:
-                    row += "F"
+                    row += BLACK
                 else:
-                    row += "E"
+                    row += WHITE
 
             print(row)
 
@@ -225,6 +231,8 @@ if __name__ == "__main__":
 
         encoder = NonogramSAT(puzzle)
         encoder.encode()
+        print(f"vars: {encoder.num_variables}")
+        print(f"clauses: {len(encoder.clauses)}")
         encoder.to_dimacs("out.cnf")
 
         sat, model = encoder.run_solver("out.cnf", "./glucose")
