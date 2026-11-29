@@ -1,4 +1,5 @@
 import subprocess
+import argparse
 class Nonogram:
     def __init__(self, filename: str):
         self.filename = filename
@@ -7,6 +8,22 @@ class Nonogram:
 
         self.row_clues = []
         self.col_clues = []
+
+    def _read_clues(self, input, count: int, length: int):
+        result = []
+
+        for i in range(count):
+            line = input.readline().strip()
+
+            if not line:
+                raise ValueError("Empty lines are not allowed")
+
+            clues = list(map(int, line.split()))
+            self._validate_clue(clues, length)
+            result.append(clues)
+
+        return result
+
 
     def parse_input(self):
         with open(self.filename, "r") as input:
@@ -20,33 +37,13 @@ class Nonogram:
             if input.readline().strip() != "rows":
                 raise ValueError("Expected rows header")
 
-            for i in range(self.n):
-                line = input.readline().strip()
-
-                if not line:
-                    raise ValueError("Empty lines are not allowed")
-
-                clues = list(map(int, line.split()))
-                # we dont need to validate that the int is actually int thanks to python it raises ValueError if it sees
-                # something like 'abc' instead of 5
-
-                self._validate_clue(clues, self.m)
-                self.row_clues.append(clues)
+            self.row_clues = self._read_clues(input, self.n, self.m)
 
             # now the same for columns
             if input.readline().strip() != "columns":
                 raise ValueError("Expected columns header")
 
-            for i in range(self.m):
-                line = input.readline().strip()
-
-                if not line:
-                    raise ValueError("Empty lines are not allowed")
-
-                clues = list(map(int, line.split()))
-
-                self._validate_clue(clues, self.n)
-                self.col_clues.append(clues)
+            self.col_clues = self._read_clues(input, self.m, self.n)
 
             # check that there is nothing left
             for line in input:
@@ -171,10 +168,17 @@ class NonogramSAT:
             for clause in self.clauses:
                 f.write(" ".join(map(str, clause)) + " 0\n")
 
-    def run_solver(self, cnf_file: str, solver_path: str):
-        res = subprocess.run([solver_path, cnf_file, "-model"], capture_output=True, text=True)
+    def run_solver(self, cnf_file: str, solver_path: str, verbose: bool = False):
+        try:
+            res = subprocess.run([solver_path, cnf_file, "-model"], capture_output=True, text=True)
+        except FileNotFoundError:
+            raise RuntimeError(f"solver not found: {solver_path}")
 
         raw = res.stdout
+
+        if verbose:
+            print(raw)
+
 
         model = []
         is_sat = None
@@ -225,17 +229,31 @@ class NonogramSAT:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument("-i", "--input", default="tests/test1.txt", help="Path to input file")
+
+    parser.add_argument("-o", "--output", default="out.cnf", help="Path to DIMACS output file")
+
+    parser.add_argument("-s", "--solver", default="./glucose", help="Path to SAT solver")
+
+    parser.add_argument("-v", "--verbose", action="store_true", help="Display full solver output")
+
+    args = parser.parse_args()
+
     try:
-        puzzle = Nonogram("tests/test1.txt")
+        puzzle = Nonogram(args.input)
         puzzle.parse_input()
 
         encoder = NonogramSAT(puzzle)
         encoder.encode()
+
         print(f"vars: {encoder.num_variables}")
         print(f"clauses: {len(encoder.clauses)}")
-        encoder.to_dimacs("out.cnf")
 
-        sat, model = encoder.run_solver("out.cnf", "./glucose")
+        encoder.to_dimacs(args.output)
+
+        sat, model = encoder.run_solver(args.output, args.solver, args.verbose)
 
         if sat:
             print("SATISFIABLE")
@@ -245,3 +263,7 @@ if __name__ == "__main__":
 
     except ValueError as e:
         print(f"Invalid input: {e}")
+
+
+    except RuntimeError as e:
+        print(f"Solver error: {e}")
