@@ -54,9 +54,9 @@ FEF
 ```
 Once again, in this example F is filled cell and E is empty.
 
-At the same sime, if the problem is unsatisfiable -- the program reports it.
+At the same time, if the problem is unsatisfiable -- the program reports it.
 
-Note that invalid input is reported and treated  separately. 
+Note that invalid input is reported and treated separately. 
 
 
 
@@ -87,23 +87,23 @@ To see the generated CNF formula for a small instance:
 
 `python3 nonogram.py -i tests/test1.txt --dump-cnf`
 
-The program also print the number of variables, number of clauses and time spent by CPU
+The program also prints the number of variables, number of clauses and time spent by CPU
 
 If the problem is satisfiable, the solution is displayed using black and white cells. Black = filled cell, 
-White = empty cell1
+White = empty cell.
 
 ## SAT Encoding
 
 ## Motivation
 
-At first I thought about generating every possible valid patern for every row and column, but
-obviously its very bad choice because the number of such valid patters is exponential.
-So, based on my real-life solving of this problem I decided to implement the patters by bocks.
+At first, I thought about generating every possible valid patern for every row and column, but
+obviously its very bad choice because the number of such valid patterns is exponential.
+So, based on my real-life solving of this problem I decided to implement the patters by blocks.
 
 ## Boolean Variables
 There are three types of Boolean variables:
 - x_(i,j): represents whether the cell at row `i` and column `j` is filled
-- r_(i,k,p): represents whether the k-th block of row `i` starts at position `p`
+- r_(i,k,p): represents whether the `k`-th block of row `i` starts at position `p`
 - c_(j,k,p): represents whether the `k`-th block of column `j` starts at position `p`
 
 Since there are `nm` cells, all new boolean variables will start from ID nm+1
@@ -136,11 +136,11 @@ Constraints 1 and 2 ensure that every block has exactly 1 position.
 #### 3. Block ordering and separation
 
 Blocks must appear in the order specified by the clues. And also, there must be at least 1 empty space
-between two blocks.
+between two blocks. (Exception is last block)
 
 If block `k` starts at position `p` and has length `a_k`, its last occupied position is `p+a_k-1`.
 
-Because next cell must be empty => next clock can start no earlier than:
+Because next cell must be empty => next block can start no earlier than:
 
 `q >= p+a_k+1`
 
@@ -149,10 +149,10 @@ So, for every pair of starting positions which satisfy:
 `q<p+a_k+1`
 
 we have this constraint:
-NOT (s_(k,p) AND s_(k+1,q)) 
+`NOT (s_(k,p) AND s_(k+1,q))` 
 
 which gives us the CNF clause:
-NOT s_(k,p) OR NOT s_(k+1,q)
+`NOT s_(k,p) OR NOT s_(k+1,q)`
 
 This is to ensure that blocks are in correct order and dont overlap
 #### 4. Empty clues
@@ -165,7 +165,7 @@ For every cell variable `x_i` in the line, we introduce a unit clause:
 
 #### 5. Block implies filled cells
 
-If block k starts at pos p and has length a_k, all cells from pos p to p+a_k-1 must be filled
+If block `k` starts at pos `p` and has length `a_k`, all cells from pos `p` to `p+a_k-1` must be filled
 
 So, for every cell at position t which satisfies:
 
@@ -185,12 +185,12 @@ which gives us the CNF clause:
 The previous constraint makes sures that all cells covered by a block are filled, 
 but it does not prevent other cells from being filled
 
-So, for every cell at pos t, we have to find all possible starting positions of all blocks that can cover this cell
-A block k starting at pos p can cover cell t if:
+So, for every cell at pos `t`, we have to find all possible starting positions of all blocks that can cover this cell
+A block `k` starting at pos `p` can cover cell `t` if:
 
 `p <= t < p+a_k`
 
-if s_1, s_2, ..., s_l are the vars representing all such possible block placements
+if `s_1, s_2, ..., s_l` are the vars representing all such possible block placements
 
 If cell t is filled, at least one of these variables must be true:
 
