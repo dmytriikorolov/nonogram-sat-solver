@@ -231,7 +231,7 @@ class NonogramSAT:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("-i", "--input", default="tests/test1.txt", help="Path to input file")
+    parser.add_argument("-i", "--input", default="tests/wikipedia.txt", help="Path to input file")
 
     parser.add_argument("-o", "--output", default="out.cnf", help="Path to DIMACS output file")
 
@@ -239,6 +239,7 @@ if __name__ == "__main__":
 
     parser.add_argument("-v", "--verbose", action="store_true", help="Display full solver output")
 
+    parser.add_argument("--dump-cnf", action="store_true", help="Print the DIMACS CNF formula")
     args = parser.parse_args()
 
     try:
@@ -252,6 +253,10 @@ if __name__ == "__main__":
         print(f"clauses: {len(encoder.clauses)}")
 
         encoder.to_dimacs(args.output)
+        if args.dump_cnf:
+            with open(args.output, "r") as f:
+                print(f.read())
+
 
         sat, model = encoder.run_solver(args.output, args.solver, args.verbose)
 
